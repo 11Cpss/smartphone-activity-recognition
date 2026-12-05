@@ -87,6 +87,10 @@ The baseline for each task is logistic regression using two quantitative inputs,
 
 The posture baseline scored **0.392 macro F1**, compared with **0.278** for always predicting the most common class. It recalled only 15.5% of sitting windows, many of which it predicted as lying down. The talking baseline scored **0.144 average precision**, compared with **0.112** for a constant score.
 
+<iframe src="{{ '/assets/baseline-posture-results.html' | relative_url }}" title="Baseline posture confusion matrix" width="100%" height="435" style="border:0" loading="lazy"></iframe>
+
+**Read each row as the actual posture.** The middle row shows the biggest mistake: the baseline labeled about 76% of sitting windows as lying down. It recognized a lot of lying-down windows, but used that label too often. This is where features describing the direction of motion and phone tilt can help.
+
 ## Final Model
 
 ### What the baseline was missing
@@ -95,24 +99,22 @@ The baseline sees how much acceleration there is and how much it varies. A mostl
 
 I also gave the posture model recent movement to help distinguish a sustained activity from a single movement, and charging state and time of day to provide clues about routines. The phone–watch movement difference can also distinguish cases where the phone and wrist move together from cases where one stays still. Both models can use watch readings when available. I chose gradient-boosted trees so the models could learn combinations such as **low movement with a particular tilt**.
 
-### How I chose the tree size
+### How I evaluated the models
 
-A random split by row could put nearby readings from the same person in both training and validation. Someone might always carry their phone in the same pocket or tilt it at the same angle. I want to evaluate how the model works for someone new, so I set aside all rows belonging to **12 of the 60 participants**. I used the other 48 for development. In each of three validation rounds, I trained on two groups of people and scored the third. Talking used the same participant split, with 43 development and 11 test participants who had known talking labels.
+I held out entire participants because people can carry their phones in distinctive ways. Within the development group, I used three-fold grouped cross-validation to compare 15 and 31 maximum leaves per tree. Both models selected 15. I then refit on all development participants and scored the final models on the same held-out people as the baselines.
 
-<iframe src="{{ '/assets/participant-cv.html' | relative_url }}" title="Training, validation, and test participant counts by fold" width="100%" height="390" style="border:0" loading="lazy"></iframe>
+### What improved
 
-I compared **15 and 31 maximum leaves per tree**. More leaves allow more specific combinations of sensor readings, but that flexibility can fit quirks of the development participants. I chose the configuration with the higher average validation score for each task, then refit it on all the development participants. The dots show individual fold scores, so you can see how much the result depends on which people are in the validation fold.
+<iframe src="{{ '/assets/baseline-final-results.html' | relative_url }}" title="Baseline and final results for posture and talking" width="100%" height="445" style="border:0" loading="lazy"></iframe>
 
-<iframe src="{{ '/assets/tree-size-validation.html' | relative_url }}" title="Validation scores by maximum leaves per tree" width="100%" height="445" style="border:0" loading="lazy"></iframe>
-
-Both tasks selected **15 leaves**. Its mean validation scores were **0.613 vs. 0.610** for posture and **0.198 vs. 0.191** for talking. The differences are small relative to the variation between folds, so I would not draw a broader conclusion about tree size from this comparison. The scores below are from the same held-out participants used to score the baselines.
+The left panel compares how often each actual posture was correctly recognized. The right panel shows talking average precision, including the constant-score reference. Comparing the posture bars by class makes the trade-off easy to see: sitting improved sharply, while lying-down recall fell. The final model achieved a better balance across the three classes overall.
 
 | Task | Metric | Baseline | Final |
 | --- | --- | ---: | ---: |
 | Posture | Macro F1 | 0.392 | 0.656 |
 | Talking | Average precision | 0.144 | 0.164 |
 
-The biggest change was sitting recall, which rose from **15.5% to 80.3%**. The final model correctly identified **52.2%** of lying-down windows, so lying down remained the hardest of the three postures by recall. Talking improved more modestly. A sensor can pick up someone shifting or moving a wrist, but those movements can happen in a conversation or while doing something else. Earlier posture feature trials used the same holdout, so I treat the posture result as exploratory.
+Sitting recall rose from **15.5% to 80.3%**. Lying-down recall fell from **88.9% to 52.2%**, as the model stopped using lying down as often. The baseline's high recall for lying down came with only **21.9% precision**, compared with **57.8%** in the final model. Talking improved more modestly. A sensor can pick up someone shifting or moving a wrist, but those movements can happen in a conversation or while doing something else. Earlier posture feature trials used the same holdout, so I treat the posture result as exploratory.
 
 ### Why I raised the talking cutoff
 
