@@ -1,6 +1,7 @@
 ---
 layout: default
 title: Can Your Phone Tell What You Are Doing?
+permalink: /
 ---
 
 # Can Your Phone Tell What You Are Doing?
