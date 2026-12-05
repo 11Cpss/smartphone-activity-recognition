@@ -10,9 +10,11 @@ Jaden Wu · DSC 80, UC San Diego
 
 ## Introduction
 
-When I scroll through Reels late at night in bed, I keep getting the same kind of video: one of those “it’s 3 a.m., get your life together” motivational clips. I read a claim that recommendations might change depending on whether you’re sitting up or lying down. That made me wonder how much a phone could figure out about my situation before an app even decided what to show me.
+When I scroll through Instagram Reels late at night in bed, I always get some clips relating to getting your life together and how to fix your bad habits. A couple of days ago, I read how Instagram Reels uses a ton of ML models to personalize your feed, however the one that stood out to me was how they were able to personalize your feed based on what you were doing. So whether you were laying down in bed, or sitting on the toilet, they would give you different types of feeds. So that made me wonder how much a phone could figure out about my situation before an app even decided what to show me.
 
-**Could a phone distinguish walking, sitting, and lying down without using a microphone or GPS?** Walking gives the phone a repeated motion pattern. Sitting on the couch and lying in bed can both look almost motionless, so telling those two apart is a harder and more interesting test. I also tried detecting whether someone was talking, because a person can talk in any posture and the phone might barely move while they do it.
+**Could a phone distinguish walking, sitting, and lying down without using a microphone or GPS?** 
+
+Walking gives the phone a repeated motion pattern. Sitting on the couch and lying in bed can both look almost motionless, so telling those two apart is a harder and more interesting test. I also tried detecting whether someone was talking, because a person can talk in any posture and the phone might barely move while they do it.
 
 To study this, I used 377,346 recording windows from 60 people in the [UCSD ExtraSensory dataset](https://extrasensory.ucsd.edu/). It pairs phone and optional watch sensor summaries with activity labels reported by participants. The study tests what a model can infer from those signals. How Instagram actually ranks my Reels remains an open question.
 
@@ -28,15 +30,13 @@ To study this, I used 377,346 recording windows from 60 people in the [UCSD Extr
 
 I combined the participant files, sorted each person's recordings by timestamp, and checked for repeated participant and timestamp pairs. There were none. I kept missing labels separate from known negatives. For the posture model, I used windows with exactly one of the three target postures marked positive and excluded windows explicitly marked as sleeping.
 
-The first five cleaned rows all have a known sitting label and an unknown talking label. They can help train the posture model, while the talking model needs a known yes or no. Treating unknown as “not talking” would give that model answers the participants never provided.
+The first problem I've encountered was that the first five cleaned rows all have a known sitting label and an unknown talking label. They can help train the posture model, while the talking model needs a known yes or no. Treating unknown as “not talking” would give that model answers the participants never provided, which would be bad
 
 | Physical state | Talking label | Mean phone acceleration | Phone acceleration SD | Phone rotation SD | Watch acceleration SD |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Sitting | Unknown | 0.996815 | 0.003529 | 0.001510 | 17.195149 |
 | Sitting | Unknown | 0.996864 | 0.004172 | 0.001256 | 18.901671 |
 | Sitting | Unknown | 0.996825 | 0.003667 | 0.001790 | 17.119299 |
-| Sitting | Unknown | 0.996874 | 0.003541 | 0.001577 | 17.796377 |
-| Sitting | Unknown | 0.997371 | 0.037653 | 0.340573 | 121.591905 |
 
 | Recorded posture | Windows | Participants | Median phone acceleration SD |
 | --- | ---: | ---: | ---: |
