@@ -10,33 +10,35 @@ Jaden Wu · DSC 80, UC San Diego
 
 ## Introduction
 
-When I scroll through Instagram Reels late at night in bed, I always get some clips relating to getting your life together and how to fix your bad habits. A couple of days ago, I read how Instagram Reels uses a ton of ML models to personalize your feed, however the one that stood out to me was how they were able to personalize your feed based on what you were doing. So whether you were laying down in bed, or sitting on the toilet, they would give you different types of feeds. So that made me wonder how much a phone could figure out about my situation before an app even decided what to show me.
+When I scroll through Instagram Reels late at night in bed, I keep getting videos about getting my life together and fixing my bad habits. A couple of days ago, I read a claim that Reels might show people different videos depending on whether they were lying in bed or sitting on the toilet. It made me wonder what my phone could tell about what I was doing before I even opened the app.
 
 **Could a phone distinguish walking, sitting, and lying down without using a microphone or GPS?** 
 
 Walking gives the phone a repeated motion pattern. Sitting on the couch and lying in bed can both look almost motionless, so telling those two apart is a harder and more interesting test. I also tried detecting whether someone was talking, because a person can talk in any posture and the phone might barely move while they do it.
 
-To study this, I used 377,346 recording windows from 60 people in the [UCSD ExtraSensory dataset](https://extrasensory.ucsd.edu/). It pairs phone and optional watch sensor summaries with activity labels reported by participants. The study tests what a model can infer from those signals. How Instagram actually ranks my Reels remains an open question.
+I used 377,346 recording windows from 60 people in the [UCSD ExtraSensory dataset](https://extrasensory.ucsd.edu/). The data includes phone and optional watch readings alongside activities the participants reported. I used those readings to predict the recorded activities. How Instagram ranks my Reels remains an open question.
 
-| Input or label | What it tells me |
-| --- | --- |
-| Phone acceleration | How much the phone moves and the direction of that motion |
-| Phone gyroscope | How much the phone rotates |
-| Watch acceleration | How the wrist moves, when the reading is available |
-| Timestamp and charging status | Context about the phone’s routine, used in the posture model |
-| Activity labels | The recorded posture or talking status used to train and evaluate the models |
+| Input or label | Example columns | What they measure |
+| --- | --- | --- |
+| Phone acceleration | `raw_acc:magnitude_stats:mean`, `raw_acc:magnitude_stats:std`, `raw_acc:3d:mean_z` | How much the phone moves and its orientation |
+| Phone gyroscope | `proc_gyro:magnitude_stats:std` | How much the phone's rotation varies |
+| Watch acceleration | `watch_acceleration:magnitude_stats:std` | How much the wrist moves, when a reading is available |
+| Clock and charging | `timestamp`, `discrete:battery_state:is_charging` | Time of day and whether the phone is charging |
+| Activity labels | `label:FIX_walking`, `label:SITTING`, `label:LYING_DOWN`, `label:TALKING` | The recorded activities used to train and evaluate the models |
 
 ## Data Cleaning and Exploratory Data Analysis
 
 I combined the participant files, sorted each person's recordings by timestamp, and checked for repeated participant and timestamp pairs. There were none. I kept missing labels separate from known negatives. For the posture model, I used windows with exactly one of the three target postures marked positive and excluded windows explicitly marked as sleeping.
 
-The first problem I've encountered was that the first five cleaned rows all have a known sitting label and an unknown talking label. They can help train the posture model, while the talking model needs a known yes or no. Treating unknown as “not talking” would give that model answers the participants never provided, which would be bad
+The first five rows all say the person was sitting, but the talking label is unknown. I can use those rows to train the posture model. For the talking model, I kept only rows where the label gives a clear yes or no.
 
 | Physical state | Talking label | Mean phone acceleration | Phone acceleration SD | Phone rotation SD | Watch acceleration SD |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Sitting | Unknown | 0.996815 | 0.003529 | 0.001510 | 17.195149 |
 | Sitting | Unknown | 0.996864 | 0.004172 | 0.001256 | 18.901671 |
 | Sitting | Unknown | 0.996825 | 0.003667 | 0.001790 | 17.119299 |
+| Sitting | Unknown | 0.996874 | 0.003541 | 0.001577 | 17.796377 |
+| Sitting | Unknown | 0.997371 | 0.037653 | 0.340573 | 121.591905 |
 
 | Recorded posture | Windows | Participants | Median phone acceleration SD |
 | --- | ---: | ---: | ---: |
@@ -44,21 +46,23 @@ The first problem I've encountered was that the first five cleaned rows all have
 | Sitting | 134,245 | 60 | 0.0039 |
 | Lying down | 23,464 | 53 | 0.0025 |
 
-Sitting makes up about three quarters of the posture windows. Counting participants as well as windows shows that walking and sitting had the same participant coverage despite the large difference in recording counts.
+About three quarters of the posture windows are sitting. All 60 people contributed both sitting and walking windows, even though there are about six times as many sitting windows.
 
 <iframe src="{{ '/assets/posture-counts.html' | relative_url }}" title="Recorded windows by physical state" width="100%" height="430" style="border:0" loading="lazy"></iframe>
 
 <iframe src="{{ '/assets/motion-by-posture.html' | relative_url }}" title="Phone movement by physical state" width="100%" height="430" style="border:0" loading="lazy"></iframe>
 
-The movement chart shows why a walking detector can look promising early. Walking is shifted toward higher motion, while sitting and lying down overlap at lower motion. If I want to tell whether someone is sitting on the couch or lying in bed, movement intensity alone gives me little leverage. That is why I added features that describe the direction of acceleration and the phone’s orientation.
+Walking windows tend to have more phone movement. Sitting and lying down overlap, so I added features for the direction of acceleration and the phone's tilt to see if those could help tell them apart.
 
 ## Assessment of Missingness
 
-Watch motion may be **NMAR** if participants remove the watch during activities whose wrist motion differs from the motion recorded while wearing it. A wear indicator or watch charging log could help explain that pattern. I used missing watch acceleration as a sign that wrist data was unavailable for that window. That matters for the app idea: a phone needs to be able to make a prediction when the wrist data is absent.
+I counted wrist data as unavailable whenever the watch acceleration reading was missing. Watch motion may be **NMAR** if people take the watch off during activities with unusually low or high wrist motion. Whether a reading is missing could then depend on the motion we would have recorded. A log of when the watch was worn or charging could help explain the gaps.
 
 <iframe src="{{ '/assets/watch-missingness.html' | relative_url }}" title="Missing watch data by physical state" width="100%" height="430" style="border:0" loading="lazy"></iframe>
 
-I used paired permutation tests to compare each participant's watch-missing rates across conditions. For the 22 participants with both conditions, the watch was missing **68.9 percentage points** more often on average when the phone gyroscope was also missing (**p = 0.0001**). A split at each participant's typical phone movement gave **p = 0.1019**, so I did not detect a dependency for that comparison.
+I first used paired permutation tests to compare how often the watch data was missing when phone movement was higher or lower (p = 0.1019), when Z-axis acceleration was higher or lower (p = 0.3743), and when someone was walking or sitting (p = 0.0723). All three p-values were above 0.05.
+
+I then checked the phone gyroscope. Among the 22 people who had windows both with and without a gyroscope reading, watch motion was missing 68.9 percentage points more often on average when that reading was missing too (p = 0.0001). I don't know what caused the readings to go missing together.
 
 ## Hypothesis Testing
 
@@ -71,25 +75,23 @@ I counted the participants whose median variability was higher while walking and
 | Walking vs. sitting | 59 of 60 | 5.29 × 10⁻¹⁷ |
 | Walking vs. standing | 58 of 60 | 1.59 × 10⁻¹⁵ |
 
-I rejected both null hypotheses. The standing comparison matters because standing and walking are both upright, yet walking still typically moves the phone more. This supports movement as a feature for detecting walking and leaves the quieter distinction between sitting and lying down for the classifier.
+I rejected both null hypotheses. People are upright when standing and when walking, so the standing comparison supports using phone movement to pick up walking.
 
 ## Framing a Prediction Problem
 
-The primary task is **multiclass classification** of walking, sitting, and lying down. I evaluate with macro F1, which gives each class equal weight so the large sitting class cannot dominate the score. The secondary task is **binary classification** of talking versus not talking. I use average precision to evaluate how well the model ranks the less common talking windows across decision cutoffs.
+I trained a multiclass classifier to predict `physical_state` (walking, sitting, or lying down) and a binary classifier to predict `label:TALKING` (talking or not talking). I used macro F1 for posture so walking and lying down count as much as sitting. For talking, I used average precision to see how well the model ranks the less common talking windows across cutoffs.
 
 Both models use sensor readings available when a recording window ends. The posture model can also use a nearby earlier reading, charging status, and the local time. I use participant IDs to keep people separate between training and testing.
-
-Macro F1 gives walking and lying down the same weight as sitting, even though sitting is the most common label. For talking, average precision combines the precision–recall trade-off across cutoffs. It helps answer whether the model tends to rank talking windows above other windows before I decide how strong a score should trigger a prediction.
 
 ## Baseline Model
 
 The baseline for each task is logistic regression using two quantitative inputs, mean phone acceleration magnitude and its standard deviation. The pipeline fills missing values with training medians and standardizes both inputs. There are zero ordinal and zero nominal inputs, so categorical encoding is unnecessary.
 
-The posture baseline scored **0.392 macro F1**, compared with **0.278** for always predicting the most common class. It recalled only 15.5% of sitting windows, many of which it predicted as lying down. The talking baseline scored **0.144 average precision**, compared with **0.112** for a constant score.
+The posture baseline scored **0.392 macro F1**, compared with **0.278** for always predicting the most common class. It correctly identified only 15.5% of sitting windows. The talking baseline scored **0.144 average precision**, compared with **0.112** for a constant score.
 
 <iframe src="{{ '/assets/baseline-posture-results.html' | relative_url }}" title="Baseline posture confusion matrix" width="100%" height="435" style="border:0" loading="lazy"></iframe>
 
-**Read each row as the actual posture.** The middle row shows the biggest mistake: the baseline labeled about 76% of sitting windows as lying down. It recognized a lot of lying-down windows, but used that label too often. This is where features describing the direction of motion and phone tilt can help.
+In the middle row, you can see that the baseline labeled about 76% of sitting windows as lying down. I tested whether adding the direction of motion and phone tilt would help separate those two classes.
 
 ## Final Model
 
@@ -97,7 +99,7 @@ The posture baseline scored **0.392 macro F1**, compared with **0.278** for alwa
 
 The baseline sees how much acceleration there is and how much it varies. A mostly still phone might be tilted differently in bed than while its owner is sitting, so I added two features that express the phone’s Z-axis acceleration and Z-axis movement variability relative to all three axes. The first gives the model a clue about tilt. The second helps describe the direction of motion separately from its overall intensity.
 
-I also gave the posture model recent movement to help distinguish a sustained activity from a single movement, and charging state and time of day to provide clues about routines. The phone–watch movement difference can also distinguish cases where the phone and wrist move together from cases where one stays still. Both models can use watch readings when available. I chose gradient-boosted trees so the models could learn combinations such as **low movement with a particular tilt**.
+I gave the posture model the phone's recent movement so it could pick up sustained activity. I also included time of day and charging status because both may reflect daily routines. With watch data, the model can compare how much the phone and wrist moved within the same window. I chose gradient-boosted trees because they can learn combinations such as low movement with a particular tilt.
 
 ### How I evaluated the models
 
@@ -107,14 +109,22 @@ I held out entire participants because people can carry their phones in distinct
 
 <iframe src="{{ '/assets/baseline-final-results.html' | relative_url }}" title="Baseline and final results for posture and talking" width="100%" height="445" style="border:0" loading="lazy"></iframe>
 
-The left panel compares how often each actual posture was correctly recognized. The right panel shows talking average precision, including the constant-score reference. Comparing the posture bars by class makes the trade-off easy to see: sitting improved sharply, while lying-down recall fell. The final model achieved a better balance across the three classes overall.
+The left panel shows recall for each posture. The right panel compares talking average precision with the baseline and the constant-score reference.
 
 | Task | Metric | Baseline | Final |
 | --- | --- | ---: | ---: |
 | Posture | Macro F1 | 0.392 | 0.656 |
 | Talking | Average precision | 0.144 | 0.164 |
 
-Sitting recall rose from **15.5% to 80.3%**. Lying-down recall fell from **88.9% to 52.2%**, as the model stopped using lying down as often. The baseline's high recall for lying down came with only **21.9% precision**, compared with **57.8%** in the final model. Talking improved more modestly. A sensor can pick up someone shifting or moving a wrist, but those movements can happen in a conversation or while doing something else. Earlier posture feature trials used the same holdout, so I treat the posture result as exploratory.
+For the final posture model, the last column counts the windows with each recorded label.
+
+| Recorded posture | Precision | Recall | F1 | Test windows |
+| --- | ---: | ---: | ---: | ---: |
+| Walking | 0.493 | 0.750 | 0.595 | 3,698 |
+| Sitting | 0.847 | 0.803 | 0.824 | 25,115 |
+| Lying down | 0.578 | 0.522 | 0.548 | 6,252 |
+
+Sitting recall rose from **15.5% to 80.3%**. Lying-down recall fell from **88.9% to 52.2%**, as the model stopped using lying down as often. The baseline's high recall for lying down came with only **21.9% precision**, compared with **57.8%** in the final model. Talking scores improved less. Someone can move their wrist while talking or while doing something else. I used the same holdout during earlier posture feature trials, so I treat the posture result as exploratory.
 
 ### Why I raised the talking cutoff
 
@@ -129,14 +139,14 @@ I tested cutoffs from 0.51 to 0.99. Each score in the chart comes from a predict
 | 0.50 | 15.4% | 55.8% | 0.180 |
 | 0.61 | 16.8% | 32.2% | 0.186 |
 
-At 0.61, more flagged windows were genuine conversations, but the model caught far fewer conversations overall. A precision of 16.8% would still produce many false alarms, even for a feature where missing some conversations is acceptable. The chart below shows how the same cutoff performed across the three recorded postures.
+At 0.61, the model was right more often when it flagged talking, but it found fewer of the actual talking windows. With 16.8% precision, about five out of six flags were still false alarms.
 
 <iframe src="{{ '/assets/talking-by-posture.html' | relative_url }}" title="Talking predictions by recorded posture" width="100%" height="420" style="border:0" loading="lazy"></iframe>
 
 ## Fairness Analysis
 
-Someone whose watch is off, charging, or missing from the dataset may get a different experience from someone with wrist readings. I compared posture accuracy with and without watch readings for the same 10 held-out participants, using at least 20 windows per condition. This makes the comparison within each person, so a person who contributes many windows cannot outweigh everyone else. The null was that swapping conditions within each participant makes no systematic difference in accuracy. The alternative was that accuracy is lower without watch data.
+I wanted to see how well the posture model worked when it had only phone readings. I compared windows with and without watch data for the same 10 held-out participants, each with at least 20 windows in both groups.
 
-The test statistic was the mean participant-level accuracy difference, with watch minus without watch. Mean accuracy was **76.4% with watch readings** and **68.2% without**, a gap of 8.16 percentage points. The paired permutation test gave **p = 0.1152**, so I did not find sufficient evidence of lower accuracy without watch readings at the 5% level.
+My null hypothesis was that the two conditions were exchangeable within each participant. My alternative was that the model was less accurate without the watch. For the one-sided paired permutation test, I calculated each person's accuracy with watch data minus their accuracy without it, then averaged the differences. I used a significance level of 0.05.
 
-The accuracy gap is worth noting even though the test leaves substantial uncertainty. People may also do different activities with and without watch readings, which makes it hard to separate sensor availability from what they were doing.
+Mean accuracy was **76.4% with watch readings** and **68.2% without**, a gap of **8.16 percentage points** using the unrounded values. The p-value was **0.1152**, so I failed to reject the null. With only 10 paired comparisons, the test may have had too little power to detect a difference. The same person may also have done different activities with and without the watch.
