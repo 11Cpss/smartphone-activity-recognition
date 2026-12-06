@@ -105,13 +105,13 @@ I gave the posture model the phone's recent movement so it could pick up sustain
 
 I held out entire participants because people can carry their phones in distinctive ways. Within the development group, I used three-fold grouped cross-validation to compare 15 and 31 maximum leaves per tree. Both models selected 15.
 
-<iframe src="{{ '/assets/tree-size-validation.html' | relative_url }}" title="Validation scores by maximum leaves per tree" width="100%" height="430" frameborder="0" style="border:0" loading="lazy"></iframe>
+<iframe src="{{ '/assets/tree-size-validation.html' | relative_url }}" title="Validation scores by maximum leaves per tree" width="100%" height="480" frameborder="0" style="border:0" loading="lazy"></iframe>
 
 The larger trees did not score better on new participants (posture macro F1 0.613 vs. 0.610; talking average precision 0.198 vs. 0.191), so the extra flexibility mostly fit individual people rather than general patterns. I then refit on all development participants and scored the final models on the same held-out people as the baselines.
 
 ### What improved
 
-<iframe src="{{ '/assets/baseline-final-results.html' | relative_url }}" title="Baseline and final results for posture and talking" width="100%" height="445" frameborder="0" style="border:0" loading="lazy"></iframe>
+<iframe src="{{ '/assets/baseline-final-results.html' | relative_url }}" title="Baseline and final results for posture and talking" width="100%" height="480" frameborder="0" style="border:0" loading="lazy"></iframe>
 
 The left panel shows recall for each posture. The right panel compares talking average precision with the baseline and the constant-score reference. Sitting improved sharply while lying-down recall fell, and overall the final model balances the three classes much better.
 
@@ -136,7 +136,7 @@ If an app changed what it shows every time the model predicted talking, a false 
 
 I tested cutoffs from 0.51 to 0.99. Each score in the chart comes from a prediction for a development participant left out of that model’s training fold. I selected **0.61** because it had the highest validation F₀.₅ among those cutoffs. That metric gives precision more weight than recall while still rewarding the model for catching actual talking windows.
 
-<iframe src="{{ '/assets/talking-cutoff.html' | relative_url }}" title="Precision, recall, and F0.5 by talking score cutoff" width="100%" height="445" frameborder="0" style="border:0" loading="lazy"></iframe>
+<iframe src="{{ '/assets/talking-cutoff.html' | relative_url }}" title="Precision, recall, and F0.5 by talking score cutoff" width="100%" height="480" frameborder="0" style="border:0" loading="lazy"></iframe>
 
 | Cutoff on held-out participants | Talking precision | Talking recall | F₀.₅ |
 | --- | ---: | ---: | ---: |

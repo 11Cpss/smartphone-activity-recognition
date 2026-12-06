@@ -1,0 +1,66 @@
+---
+---
+
+@import "jekyll-theme-merlot";
+
+/* Keep Merlot's colors and type, but use a wider, cleaner layout. */
+
+// Remove the ribbon banner, fork sprite, and download ramp.
+a#forkme_banner,
+header,
+section#downloads,
+div#no-downloads,
+span.banner-fix {
+  display: none;
+}
+
+// Widen the main column (Merlot fixes it at 670px).
+div.shell {
+  width: auto;
+  max-width: 960px;
+  padding: 0 32px;
+  box-sizing: border-box;
+}
+
+section#main_content {
+  padding: 48px 0 0;
+}
+
+body {
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+// The page title (first H1) replaces the old ribbon header.
+#main_content > .header-level-1:first-child {
+  font-size: 2.3em;
+  margin-bottom: .2em;
+}
+
+// Interactive charts sit on Merlot's cream "card" color.
+iframe {
+  display: block;
+  margin: 18px auto;
+  background: #fff6e9;
+  border-bottom: 2px solid #bdb6ad;
+}
+
+img {
+  max-width: 100%;
+}
+
+// Simple footer instead of the ribbon.
+footer {
+  background: none;
+  max-width: none;
+  margin: 48px auto 32px;
+  padding-top: 16px;
+  border-top: 1px solid #d3ccc1;
+  font-size: .85em;
+  color: #8b786f;
+}
+
+footer span.ribbon-outer,
+footer span.octocat {
+  display: none;
+}
